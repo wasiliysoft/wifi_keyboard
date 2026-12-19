@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QR из TXT</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: sans-serif;
+      padding: 20px;
+      margin: 0;
+      max-width: 900px;
+    }
+
+    h3 {
+      margin-top: 0;
+    }
+
+    input[type="file"] {
+      margin-bottom: 16px;
+    }
+
+    /* Контейнер QR: не шире 100% и не больше 512px */
+    #qrcode {
+      width: 100%;
+      max-width: 512px;
+      margin-top: 16px;
+      overflow: hidden;
+    }
+
+    /* SVG-код внутри контейнера всегда масштабируется под ширину */
+    #qrcode svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    #error {
+      color: #c00;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+
+<body>
+  <input type="file" id="fileInput" accept=".txt,text/plain">
+  <div id="error"></div>
+  <div id="qrcode"></div>
+
+  <script src="qrcode.js"></script>
+  <script src="qrcode_UTF8.js"></script>
+  <script>
+    const fileInput = document.getElementById('fileInput');
+    const qrDiv = document.getElementById('qrcode');
+    const errorDiv = document.getElementById('error');
+
+    fileInput.addEventListener('change', () => {
+      const file = fileInput.files[0];
+      qrDiv.innerHTML = '';
+      errorDiv.textContent = '';
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = e => {
+        const text = e.target.result;
+        if (!text) {
+          errorDiv.textContent = 'Файл пустой.';
+          return;
+        }
+        try {
+          const qr = qrcode(0, 'M');        // 0 = авто-версия
+          qr.addData(text, 'Byte');          // UTF-8 / кириллица
+          qr.make();
+
+          // SVG без фиксированных размеров: масштабируется через CSS
+          qrDiv.innerHTML = qr.createSvgTag({
+            scalable: true,
+            margin: 4
+          });
+        } catch (err) {
+          errorDiv.textContent = 'Ошибка: ' + err.message;
+        }
+      };
+      reader.onerror = () => {
+        errorDiv.textContent = 'Не удалось прочитать файл.';
+      };
+      reader.readAsText(file, 'UTF-8');
+    });
+  </script>
+</body>
+
+</html>
