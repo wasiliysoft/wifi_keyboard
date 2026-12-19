@@ -1,6 +1,6 @@
-#include <ESP8266WiFi.h>
-#include <ESP8266WebServer.h>
 #include <DNSServer.h>
+#include <ESP8266WebServer.h>
+#include <ESP8266WiFi.h>
 #include <LittleFS.h>
 
 const char *ssid = "Soft_AP";
@@ -11,37 +11,71 @@ IPAddress apIP(192, 168, 4, 1);
 
 ESP8266WebServer server(80);
 
-void handleRoot() {
-  if (!LittleFS.exists("/index.html")) {
-    server.send(404, "text/plain", "index.html not uploaded. Use: curl -F \"file=@index.html\" http://192.168.4.1/upload");
+void handleFileServer() {
+  String path = server.uri();
+
+  // 1. Обработка корня (mapping / to /index.html)
+  if (path == "/") {
+    path = "/index.html";
+  }
+
+  // 2. Пытаемся открыть файл
+  File f = LittleFS.open(path, "r");
+  if (!f) {
+    // 3. Если файла нет — делаем редирект для Captive Portal
+    server.sendHeader("Location", "http://192.168.4.1", true);
+    server.send(302, "text/plain", "");
     return;
   }
-  File f = LittleFS.open("/index.html", "r");
-  server.streamFile(f, "text/html");
+
+  // 4. Если файл есть — определяем MIME-тип
+  String contentType = "application/octet-stream";
+  if (path.endsWith(".html") || path.endsWith(".htm")) contentType = "text/html";
+  else if (path.endsWith(".css")) contentType = "text/css";
+  else if (path.endsWith(".js")) contentType = "application/javascript";
+  else if (path.endsWith(".json")) contentType = "application/json";
+  else if (path.endsWith(".png")) contentType = "image/png";
+  else if (path.endsWith(".jpg") || path.endsWith(".jpeg")) contentType = "image/jpeg";
+  else if (path.endsWith(".svg")) contentType = "image/svg+xml";
+  else if (path.endsWith(".ico")) contentType = "image/x-icon";
+
+  server.streamFile(f, contentType);
   f.close();
 }
-
 File uploadFile;
-void handleUpload() {
+String uploadPath;
 
+void handleUpload() {
   HTTPUpload &up = server.upload();
 
   if (up.status == UPLOAD_FILE_START) {
-    // Принимаем только index.html, остальное игнорируем
-    if (up.filename != "index.html") {
+    // Sanitize: keep only the filename, reject path traversal
+    String name = up.filename;
+    int slash = name.lastIndexOf('/');
+    if (slash >= 0)
+      name = name.substring(slash + 1);
+    if (name.length() == 0 || name.indexOf("..") >= 0) {
       uploadFile = File();
       return;
     }
-    uploadFile = LittleFS.open("/index.html", "w");
+    uploadPath = "/" + name;
+    uploadFile = LittleFS.open(uploadPath, "w");
   } else if (up.status == UPLOAD_FILE_WRITE) {
-    if (uploadFile) uploadFile.write(up.buf, up.currentSize);
+    if (uploadFile)
+      uploadFile.write(up.buf, up.currentSize);
   } else if (up.status == UPLOAD_FILE_END) {
-    if (uploadFile) uploadFile.close();
+    if (uploadFile)
+      uploadFile.close();
   }
 }
 
 void handleUploadDone() {
-  server.send(200, "text/plain", "uploaded");
+  if (uploadPath.length() == 0) {
+    server.send(400, "text/plain", "upload failed (bad filename)");
+    return;
+  }
+  server.send(200, "text/plain", "uploaded: " + uploadPath);
+  uploadPath = "";
 }
 
 void handleSend() {
@@ -102,7 +136,6 @@ void handleDiag() {
   out += String(ESP.getCpuFreqMHz());
   out += " MHz\n";
 
-
   // LittleFS
   out += "\nLittleFS\n";
   out += "--------\n";
@@ -119,7 +152,6 @@ void handleDiag() {
   out += String(fs_info.totalBytes - fs_info.usedBytes);
   out += " bytes\n";
 
-
   // WiFi
   out += "\nWiFi\n";
   out += "--------\n";
@@ -128,6 +160,18 @@ void handleDiag() {
   out += "\n";
 
   server.send(200, "text/plain; charset=utf-8", out);
+}
+
+void handleList() {
+  String out;
+  Dir dir = LittleFS.openDir("/");
+  while (dir.next()) {
+    out += dir.fileName();
+    out += " ";
+    out += String(dir.fileSize());
+    out += "\n";
+  }
+  server.send(200, "text/plain", out);
 }
 
 void handleNotFound() {
@@ -151,11 +195,12 @@ void setup() {
     Serial.println("LittleFS mount failed!");
   }
 
-  server.on("/", handleRoot);
+
   server.on("/send", HTTP_POST, handleSend);
   server.on("/upload", HTTP_POST, handleUploadDone, handleUpload);
+  server.on("/list", HTTP_GET, handleList);
   server.on("/diag", handleDiag);
-  server.onNotFound(handleNotFound);
+  server.onNotFound(handleFileServer);
   server.begin();
 
   digitalWrite(LED_BUILTIN, LOW);
