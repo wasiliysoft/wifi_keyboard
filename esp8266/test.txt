@@ -1,0 +1,51 @@
+#help === Раздел 1: Короткие макросы ===
+hello #comment Приветствие
+world #comment Мир
+test123 #comment С цифрами
+a #comment Один символ
+ab #comment Два символа
+//test hidden #comment Эта строка не отображается (комментарий-строка)
+#help === Раздел 2: Длинные тексты ===
+this_is_a_very_long_macro_string_without_spaces_to_test_ellipsis_behavior_in_tiles #comment Длинный без пробелов
+This is a very long macro text with spaces to test how the tile handles wrapping and ellipsis in the UI #comment Длинный с пробелами
+A #comment A
+Short #comment Короткий
+// skip me
+#help === Раздел 3: Спецсимволы ===
+!@#$%^&*()_+-=[]{}|;':",./<>? #comment Все спецсимволы
+~` #comment Тильда и бэктик
+C:\Program Files\App\run.exe #comment Путь Windows
+https://example.com/path?query=1&x=2 #comment URL
+user@example.com #comment Email
+#help === Раздел 4: Цифры и команды ===
+0 #comment Ноль
+1234567890 #comment Все цифры
+AT+CMGS="+123456789" #comment AT-команда
+echo "hello world" #comment Shell
+sudo apt-get update && sudo apt-get upgrade -y #comment Длинная команда
+#help === Раздел 5: Граничные случаи ===
+ #comment Строка с пробелом в начале макроса (макрос пустой после trim)
+x #comment
+#comment Только комментарий без макроса
+#help
+#help === Раздел 6: Пустой раздел ===
+#help === Раздел 7: Макросы с решёткой внутри ===
+color #FF0000 #comment Макрос с # внутри (берётся часть до первого #)
+path/to/file#anchor #comment Якорь
+#help === Раздел 8: Дубликаты и повторы ===
+repeat #comment Первый
+repeat #comment Второй
+repeat #comment Третий
+#help === Раздел 9: Разная длина ===
+i #comment 1
+ii #comment 2
+iii #comment 3
+iiii #comment 4
+iiiii #comment 5
+iiiiii #comment 6
+iiiiiii #comment 7
+iiiiiiii #comment 8
+iiiiiiiii #comment 9
+iiiiiiiiii #comment 10
+#help === Раздел 10: Финальный ===
+END #comment Конец файла
