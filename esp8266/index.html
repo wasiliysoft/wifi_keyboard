@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DebugBoard</title>
+  <style>
+    :root {
+      --primary: #007bff;
+      --primary-dark: #0056b3;
+      --success: #28a745;
+      --bg-color: #f8f9fa;
+      --card-bg: #ffffff;
+      --text-main: #333;
+      --text-muted: #6c757d;
+      --border-color: #dee2e6;
+      --shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+      --radius: 12px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg-color);
+      color: var(--text-main);
+      margin: 0;
+      padding: 0;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    /* Адаптивные вкладки (Segmented Control style) */
+    .nav-tabs {
+      display: flex;
+      background: #e9ecef;
+      padding: 4px;
+      border-radius: 10px;
+      margin-bottom: 20px;
+      gap: 4px;
+    }
+
+    .nav-tabs button {
+      flex: 1;
+      border: none;
+      background: transparent;
+      padding: 10px 5px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-muted);
+      transition: all 0.2s ease;
+      cursor: pointer;
+    }
+
+    .nav-tabs button.active-tab {
+      background: var(--card-bg);
+      color: var(--primary);
+      box-shadow: var(--shadow);
+    }
+
+    /* Сетка плиток: Адаптивность через auto-fill */
+    .tiles-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 18px;
+    }
+
+    /* Плитка: Современный вид и Hover/Active */
+    .tile {
+      position: relative;
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      padding: 15px 15px;
+      border-radius: var(--radius);
+      cursor: pointer;
+      user-select: none;
+      font-weight: 500;
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 10px;
+    }
+
+    .tile-text {
+      flex: 1 1 auto;
+      min-width: 0;
+      /* ключ: разрешает сжатие */
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Эффект при наведении (для десктопа) */
+    @media (hover: hover) {
+      .tile:hover {
+        /* transform: translateY(-3px); */
+        box-shadow: 0 6px 12px rgba(0, 0, 0, 0.12);
+        border-color: var(--primary);
+      }
+    }
+
+    /* Состояние нажатия (Mobile & Desktop) */
+    .tile:active:not(:has(.tile-copy:active)),
+    .tile.active-click {
+      transform: scale(0.96);
+      background: var(--success) !important;
+      color: white !important;
+      border-color: var(--success);
+    }
+
+    .tile-badge {
+      position: absolute;
+      border: 1px solid var(--border-color);
+      top: -10px;
+      right: 16px;
+      font-size: 10px;
+      color: var(--text-muted);
+      background: #eee;
+      padding: 2px 6px;
+      border-radius: 6px;
+      pointer-events: none;
+    }
+
+    .tile.active-click .tile-badge {
+      background: rgba(255, 255, 255, 0.3);
+      color: white;
+    }
+
+    .tile-copy {
+      flex: 0 0 auto;
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      background: #fff;
+      color: var(--text-muted);
+      font-size: 14px;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s ease;
+    }
+
+    @media (hover: hover) {
+      .tile-copy:hover {
+        border-color: var(--primary);
+        color: var(--primary);
+        background: #f0f7ff;
+      }
+    }
+
+    .tile-copy:active {
+      transform: scale(0.9);
+    }
+
+    .tile-copy.copied {
+      background: var(--success);
+      border-color: var(--success);
+      color: #fff;
+    }
+
+    /* при active-click плитки кнопка не «уезжает» */
+    .tile.active-click .tile-copy {
+      background: rgba(255, 255, 255, 0.25);
+      border-color: rgba(255, 255, 255, 0.5);
+      color: #fff;
+    }
+
+    /* Разделитель */
+    .section-divider {
+      grid-column: 1 / -1;
+      background: #daeafa;
+      border-left: 4px solid var(--primary-dark);
+      color: var(--text-main);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 18px;
+      font-weight: bold;
+      color: var(--text-muted);
+      margin: 10px 0;
+      /* Свойства для липкости */
+      position: sticky;
+      top: 0;
+      z-index: 99;
+    }
+
+    /* Поля ввода */
+    input[type="text"],
+    textarea {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      font-size: 16px;
+      /* Предотвращает зум на iOS */
+      box-sizing: border-box;
+      margin-bottom: 12px;
+    }
+
+    button {
+      width: 100%;
+      padding: 12px;
+      border-radius: 8px;
+      border: none;
+      background: var(--primary);
+      color: white;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Статус */
+    #status {
+      position: fixed;
+      bottom: 16px;
+      left: 16px;
+      padding: 6px 16px;
+      background: rgba(0, 0, 0, 0.8);
+      color: white;
+      border-radius: 20px;
+      font-size: 12px;
+      white-space: nowrap;
+      z-index: 1000;
+    }
+
+    #status.connected {
+      background: rgba(40, 167, 69, 0.85);
+    }
+
+    #status.disconnected {
+      background: rgba(220, 53, 69, 0.85);
+    }
+
+
+    .hidden {
+      display: none;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <div class="nav-tabs">
+      <button id="btn-main" onclick="switchTab('main')" class="active-tab">Макросы</button>
+      <button id="btn-input" onclick="switchTab('input')">Ввод текста</button>
+      <button id="btn-settings" onclick="switchTab('settings')">Настройки</button>
+    </div>
+
+    <!-- ВКЛАДКА 1: ПЛИТКИ -->
+    <div id="tab-main">
+      <div class="tiles-grid" id="tiles-container"></div>
+    </div>
+
+    <!-- ВКЛАДКА 2: СВОБОДНЫЙ ВВОД -->
+    <div id="tab-input" class="hidden">
+      <h3>Свободный ввод текста</h3>
+      <input type="text" id="text_in" placeholder="Введите латиницу или цифры..." autocomplete="off">
+      <button onclick="sendFreeText()">Отправить на клавиатру</button>
+    </div>
+
+    <!-- ВКЛАДКА 3: НАСТРОЙКА -->
+    <div id="tab-settings" class="hidden">
+      <hr>
+      <p style="font-size:12px; color:red;">
+        Оба способа заменяют текущий список макросов.
+      </p>
+      <hr>
+      <p>Способ 1 — из файла</p>
+      <input type="file" id="tiles-file" class="hidden">
+      <button onclick="document.getElementById('tiles-file').click();">Выбрать файл макросов</button>
+
+      <br><br>
+      <p>Способ 2 — вставить текст из буфера</p>
+      <textarea id="tiles-paste" rows="6" placeholder="Вставьте содержимое файла макросов сюда..."></textarea>
+      <button
+        onclick="parseTiles(document.getElementById('tiles-paste').value);document.getElementById('tiles-paste').value=''">Загрузить
+        вставленный текст</button>
+
+      <br><br>
+      <hr>
+      <p>Описание формата файла настроек</p>
+      <code style="font-size:12px; color:#666;">
+        #help Название раздела<br />
+        текст для отправки на клавиатуру #comment текст комментария<br />
+        // текст который не нужно отображать
+      </code>
+
+      <br><br>
+      <hr>
+      <p>Исходный код</p>
+      <a href="https://github.com/wasiliysoft/wifi_keyboard">https://github.com/wasiliysoft/wifi_keyboard</a>
+    </div>
+    <br>
+    <br>
+    <br>
+    <br>
+    <!-- СТАТУС В НИЖНЕМ ЛЕВОМ УГЛУ -->
+    <div id="status">Проверка подключения...</div>
+
+    <script>
+      const targetUrl = '/';
+      async function checkUrl(url) {
+        try {
+          const response = await fetch(url, { method: 'HEAD', mode: 'no-cors' });
+          return response.ok || response.type === 'opaque';
+        } catch {
+          return false;
+        }
+      }
+
+      async function updateStatus() {
+        const statusEl = document.getElementById('status');
+        const isAlive = await checkUrl(targetUrl);
+        if (isAlive) {
+          statusEl.textContent = '● Подключено';
+          statusEl.className = 'connected';
+        } else {
+          statusEl.textContent = '○ Нет подключения';
+          statusEl.className = 'disconnected';
+        }
+      }
+
+      setInterval(updateStatus, 1000);
+      updateStatus();
+    </script>
+
+    <script>
+      let vboard_tiles = [];
+
+      document.getElementById('tiles-file').onchange = function () {
+        var rd = new FileReader();
+        rd.onload = function (event) {
+          parseTiles(event.target.result);
+        }
+        rd.readAsText(event.target.files[0]);
+      }
+
+      function switchTab(tab) {
+        document.getElementById('tab-main').classList.add('hidden');
+        document.getElementById('tab-input').classList.add('hidden');
+        document.getElementById('tab-settings').classList.add('hidden');
+        document.getElementById('btn-main').classList.remove('active-tab');
+        document.getElementById('btn-input').classList.remove('active-tab');
+        document.getElementById('btn-settings').classList.remove('active-tab');
+
+        if (tab === 'main') {
+          document.getElementById('tab-main').classList.remove('hidden');
+          document.getElementById('btn-main').classList.add('active-tab');
+          renderTiles();
+        } else if (tab === 'input') {
+          document.getElementById('tab-input').classList.remove('hidden');
+          document.getElementById('btn-input').classList.add('active-tab');
+          setTimeout(() => document.getElementById('text_in').focus(), 100);
+        } else if (tab === 'settings') {
+          document.getElementById('tab-settings').classList.remove('hidden');
+          document.getElementById('btn-settings').classList.add('active-tab');
+        }
+      }
+
+      function parseTiles(text) {
+        const lines = text.split('\n').map(line => line.trim()).filter(line => line.length > 0);
+
+        for (let i = 0; i < lines.length; i++) {
+          let line = lines[i];
+          if (line.startsWith('#help')) continue;
+
+          let macroPart = line;
+          if (line.includes('#')) {
+            macroPart = line.substring(0, line.indexOf('#')).trim();
+          }
+
+          const invalidChar = findInvalidChar(macroPart);
+          if (invalidChar !== null) {
+            alert(`Ошибка в строке ${i + 1}: В коде макроса найдена кириллица или недопустимый символ "${invalidChar}"\nСохранение отменено.`);
+            return;
+          }
+        }
+
+        vboard_tiles = lines;
+
+        try {
+          sessionStorage.setItem('vboard_tiles_raw', text);
+        } catch (e) {
+          console.warn('Не удалось сохранить в localStorage:', e);
+        }
+        switchTab('main');
+      }
+
+      function renderTiles() {
+        const container = document.getElementById('tiles-container');
+        container.innerHTML = '';
+        const rawData = vboard_tiles;
+
+        if (!rawData || rawData.length === 0) {
+          container.innerHTML = '<p style="color:#999; font-size:14px; text-align:center; padding: 20px;">Список пуст.</p>';
+          return;
+        }
+
+        const lines = rawData;
+        lines.forEach(line => {
+          if (line.startsWith('#help')) {
+            const dividerText = line.substring(5).trim();
+            const div = document.createElement('div');
+            div.className = 'section-divider';
+            div.innerText = dividerText;
+            container.appendChild(div);
+            return;
+          }
+
+          if (line.startsWith('//')) {
+            return;
+          }
+
+          let macroText = line;
+          let commentText = '';
+
+          if (line.includes('#comment ')) {
+            const index = line.indexOf('#comment ');
+            macroText = line.substring(0, index).trim();
+            commentText = line.substring(index + 9).trim();
+          }
+          const div = document.createElement('div');
+          div.className = 'tile';
+
+          const text = document.createElement('span');
+          text.className = 'tile-text';
+          text.innerText = macroText;
+          div.appendChild(text);
+
+          if (commentText) {
+            const badge = document.createElement('span');
+            badge.className = 'tile-badge';
+            badge.innerText = commentText;
+            div.appendChild(badge);
+          }
+
+          div.title = macroText;
+
+          // ← вместо div.onclick
+          div.addEventListener('click', (e) => {
+            if (e.target.closest('.tile-copy')) return;
+            sendTileText(macroText, div);
+          });
+
+          const copyBtn = document.createElement('button');
+          copyBtn.className = 'tile-copy';
+          copyBtn.type = 'button';
+          copyBtn.title = 'Копировать';
+          copyBtn.innerText = '📄';
+          copyBtn.onclick = (e) => {
+            e.stopPropagation();
+            copyToClipboard(macroText, copyBtn);
+          };
+          div.appendChild(copyBtn);
+
+          container.appendChild(div);
+
+        });
+      }
+
+      function sendFreeText() {
+        const inputField = document.getElementById('text_in');
+        const text = inputField.value;
+        if (text.length > 0) {
+          // Для свободного ввода используем синхронную отправку без подсветки
+          if (validateAndSend(text)) {
+            inputField.value = '';
+          }
+        }
+      }
+
+      // ========== ЛОГИКА ПОДСВЕТКИ ==========
+      async function sendTileText(text, element) {
+        // 1. Проверяем валидность перед отправкой
+        const invalidChar = findInvalidChar(text);
+        if (invalidChar !== null) {
+          alert(`Недопустимый символ для отправки: "${invalidChar}"\nРазрешена только латиница, цифры и спецсимволы.`);
+          return;
+        }
+
+        // 2. Включаем подсветку
+        element.classList.add('active-click');
+
+        try {
+          // 3. Отправляем запрос и ждём ответ
+          const response = await fetch('/send', {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain' },
+            body: text
+          });
+
+          // 4. Проверяем, что запрос успешен (опционально)
+          if (!response.ok) {
+            console.warn('Ответ от сервера:', response.status);
+          }
+        } catch (error) {
+          console.error('Ошибка отправки:', error);
+        } finally {
+          // 5. ВСЕГДА убираем подсветку после завершения запроса
+          element.classList.remove('active-click');
+        }
+      }
+
+      function findInvalidChar(text) {
+        for (let i = 0; i < text.length; i++) {
+          const code = text.charCodeAt(i);
+          if (code < 32 || code > 126) {
+            return text.charAt(i);
+          }
+        }
+        return null;
+      }
+
+      // Функция validateAndSend используется только для свободного ввода (без подсветки)
+      function validateAndSend(text) {
+        const invalidChar = findInvalidChar(text);
+        if (invalidChar !== null) {
+          alert(`Недопустимый символ для отправки: "${invalidChar}"\nРазрешена только латиница, цифры и спецсимволы.`);
+          return false;
+        }
+
+        // Отправляем без ожидания ответа
+        fetch('/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain' },
+          body: text
+        });
+        return true;
+      }
+
+
+    </script>
+
+
+    <script>
+      // Копирование в буфер
+      async function copyToClipboard(text, btn) {
+        let ok = false;
+
+        // 1) Clipboard API — сработает на Android Chrome (localhost/https) и Windows
+        if (navigator.clipboard && window.isSecureContext) {
+          try {
+            await navigator.clipboard.writeText(text);
+            ok = true;
+          } catch (e) {
+            console.warn('Clipboard API failed:', e);
+          }
+        }
+
+        // 2) Fallback через execCommand — работает по HTTP на Windows и Android
+        if (!ok) {
+          ok = legacyCopy(text);
+        }
+
+        if (ok) {
+          const old = btn.innerText;
+          btn.innerText = '✓';
+          btn.classList.add('copied');
+          setTimeout(() => {
+            btn.innerText = old;
+            btn.classList.remove('copied');
+          }, 800);
+        } else {
+          alert('Не удалось скопировать:\n' + text);
+        }
+      }
+
+      function legacyCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '0';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+
+        ta.focus();
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+
+        let ok = false;
+        try {
+          ok = document.execCommand('copy');
+        } catch (e) {
+          console.error('execCommand copy failed:', e);
+        }
+        document.body.removeChild(ta);
+        return ok;
+      }
+
+    </script>
+
+    <script>
+      // Восстановление сохранённого файла при загрузке
+      (function restoreTiles() {
+        const saved = sessionStorage.getItem('vboard_tiles_raw');
+        if (saved) {
+          const lines = saved.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+          // Валидируем на всякий случай
+          let valid = true;
+          for (let i = 0; i < lines.length; i++) {
+            let line = lines[i];
+            if (line.startsWith('#help')) continue;
+            let macroPart = line.includes('#') ? line.substring(0, line.indexOf('#')).trim() : line;
+            if (findInvalidChar(macroPart) !== null) { valid = false; break; }
+          }
+          if (valid) {
+            vboard_tiles = lines;
+            switchTab('main');
+            return;
+          }
+        }
+        switchTab('settings');
+      })();
+    </script>
+</body>
+
+</html>

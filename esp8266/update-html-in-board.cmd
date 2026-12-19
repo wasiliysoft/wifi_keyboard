@@ -1,0 +1,1 @@
+curl -F "file=@index.html" http://192.168.4.1/upload
