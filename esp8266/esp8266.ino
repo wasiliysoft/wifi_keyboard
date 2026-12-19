@@ -66,6 +66,69 @@ void handleSend() {
   server.send(200, "text/plain", "OK");
 }
 
+void handleDiag() {
+  FSInfo fs_info;
+  LittleFS.info(fs_info);
+
+  String out;
+  out.reserve(512);
+
+  // Память
+  out += "Free heap: ";
+  out += String(ESP.getFreeHeap());
+  out += " bytes\n";
+
+  out += "Heap fragmentation: ";
+  out += String(ESP.getHeapFragmentation());
+  out += " %\n";
+
+  out += "Max free block: ";
+  out += String(ESP.getMaxFreeBlockSize());
+  out += " bytes\n";
+
+  out += "Sketch size: ";
+  out += String(ESP.getSketchSize());
+  out += " bytes\n";
+
+  out += "Free sketch space: ";
+  out += String(ESP.getFreeSketchSpace());
+  out += " bytes\n";
+
+  out += "Chip ID: ";
+  out += String(ESP.getChipId(), HEX);
+  out += "\n";
+
+  out += "CPU freq: ";
+  out += String(ESP.getCpuFreqMHz());
+  out += " MHz\n";
+
+
+  // LittleFS
+  out += "\nLittleFS\n";
+  out += "--------\n";
+
+  out += "Total: ";
+  out += String(fs_info.totalBytes);
+  out += " bytes\n";
+
+  out += "Used: ";
+  out += String(fs_info.usedBytes);
+  out += " bytes\n";
+
+  out += "Free: ";
+  out += String(fs_info.totalBytes - fs_info.usedBytes);
+  out += " bytes\n";
+
+
+  // WiFi
+  out += "\nWiFi\n";
+  out += "--------\n";
+  out += "Station count: ";
+  out += String(WiFi.softAPgetStationNum());
+  out += "\n";
+
+  server.send(200, "text/plain; charset=utf-8", out);
+}
 
 void handleNotFound() {
   server.sendHeader("Location", "http://192.168.4.1", true);
@@ -91,6 +154,7 @@ void setup() {
   server.on("/", handleRoot);
   server.on("/send", HTTP_POST, handleSend);
   server.on("/upload", HTTP_POST, handleUploadDone, handleUpload);
+  server.on("/diag", handleDiag);
   server.onNotFound(handleNotFound);
   server.begin();
 
